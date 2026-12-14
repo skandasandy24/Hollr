@@ -92,6 +92,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT),
         )
+        // Cheap and safe: also brings alarms back after a backup restore or anything else that lost them.
+        Scheduler.rescheduleAll(this)
         NeuralVoice.prepareAll(this)
         Updater.schedule(this)
         Updater.checkAsync(this, userAsked = false)

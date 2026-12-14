@@ -56,7 +56,15 @@ object Scheduler {
         for (slot in 0..9) am.cancel(alarmIntent(c, id, 0, slot, false))
     }
 
-    fun rescheduleAll(c: Context) = ReminderStore.all(c).forEach { schedule(c, it) }
+    /**
+     * Sets every reminder's next regular ring again (after a restart, update, restore, or app open).
+     * Only the main alarm is touched, so a pending retry or snooze is kept.
+     */
+    fun rescheduleAll(c: Context) = ReminderStore.all(c).forEach { r ->
+        val next = r.nextAt().takeIf { r.enabled }
+        if (next != null) at(c, r.id, 0, 0, next, primary = true)
+        else c.getSystemService(AlarmManager::class.java).cancel(alarmIntent(c, r.id, 0, 0, false))
+    }
 }
 
 class AlarmReceiver : BroadcastReceiver() {
