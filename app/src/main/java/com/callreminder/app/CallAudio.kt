@@ -1,6 +1,11 @@
 package com.callreminder.app
 
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.PowerManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -18,7 +23,9 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Plays a reminder like the other side of a phone call: earpiece by default, speaker on demand.
+ * Plays a reminder like the other side of a phone call. It uses the loudspeaker unless the phone is
+ * held to your ear (proximity sensor), then the earpiece, like a real call. A headset always wins,
+ * and tapping Speaker takes over by hand.
  * With [preview] = true it plays through the loudspeaker as normal media (used by the editor's "Hear it").
  */
 class CallAudio(context: Context, private val preview: Boolean = false) {
@@ -31,8 +38,45 @@ class CallAudio(context: Context, private val preview: Boolean = false) {
     private var pending: (() -> Unit)? = null
     private var session = 0
 
-    var speakerOn by mutableStateOf(preview)
+    var speakerOn by mutableStateOf(true)
         private set
+
+    /** True once the user tapped Speaker: stop switching by the proximity sensor. */
+    private var manual = false
+    private var listening = false
+    private val sensors = ctx.getSystemService(SensorManager::class.java)
+    private val proximity: Sensor? = sensors?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+    private var earLock: PowerManager.WakeLock? = null
+    private val earListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            val near = e.values[0] < minOf(e.sensor.maximumRange, 5f)
+            if (!manual && speakerOn == near) {
+                speakerOn = !near
+                route()
+            }
+        }
+        override fun onAccuracyChanged(s: Sensor?, accuracy: Int) {}
+    }
+
+    /** Watches for the phone at your ear, and turns the screen off there like a real call. */
+    private fun startEarDetection() {
+        if (listening || preview) return
+        listening = true
+        proximity?.let { sensors?.registerListener(earListener, it, SensorManager.SENSOR_DELAY_NORMAL, main) }
+        earLock = runCatching {
+            ctx.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "hollr:ear")
+                .apply { setReferenceCounted(false); acquire(15 * 60_000L) }
+        }.getOrNull()
+    }
+
+    private fun stopEarDetection() {
+        if (!listening) return
+        listening = false
+        runCatching { sensors?.unregisterListener(earListener) }
+        runCatching { earLock?.release() }
+        earLock = null
+    }
 
     private val attrs = if (preview) {
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -59,6 +103,7 @@ class CallAudio(context: Context, private val preview: Boolean = false) {
         val my = ++session
         if (!preview) {
             am.mode = AudioManager.MODE_IN_COMMUNICATION
+            startEarDetection()
             route()
         }
         val file = r.recording?.let { File(it) }?.takeIf { it.exists() }
@@ -180,6 +225,7 @@ class CallAudio(context: Context, private val preview: Boolean = false) {
     }
 
     fun toggleSpeaker() {
+        manual = true
         speakerOn = !speakerOn
         route()
     }
@@ -191,11 +237,11 @@ class CallAudio(context: Context, private val preview: Boolean = false) {
             AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET
         )
-        val target = if (speakerOn) {
-            devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        } else {
-            devices.firstOrNull { it.type in headset }
-                ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+        val worn = devices.firstOrNull { it.type in headset }
+        val target = when {
+            worn != null && !manual -> worn
+            speakerOn -> devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            else -> worn ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
         }
         target?.let { runCatching { am.setCommunicationDevice(it) } }
     }
@@ -209,6 +255,7 @@ class CallAudio(context: Context, private val preview: Boolean = false) {
 
     fun release() {
         stop()
+        stopEarDetection()
         mp?.release()
         mp = null
         tts?.shutdown()

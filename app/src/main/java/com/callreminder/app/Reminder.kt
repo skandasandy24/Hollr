@@ -105,8 +105,8 @@ object ReminderStore {
     private val state = MutableStateFlow<List<Reminder>>(emptyList())
     private var loaded = false
 
-    private fun file(c: Context) = File(c.filesDir, "reminders.json")
-    private fun testFile(c: Context) = File(c.filesDir, "test_reminder.json")
+    private fun file(c: Context) = File(Storage.dir(c), "reminders.json")
+    private fun testFile(c: Context) = File(Storage.dir(c), "test_reminder.json")
 
     private fun read(c: Context): List<Reminder> = try {
         val a = JSONArray(file(c).readText())

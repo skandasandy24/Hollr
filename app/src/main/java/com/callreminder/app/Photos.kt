@@ -20,7 +20,7 @@ object Photos {
     }
 
     private fun write(c: Context, id: Long, b: Bitmap): String {
-        val f = File(c.filesDir, "photo_${id}_${System.currentTimeMillis()}.jpg")
+        val f = File(Storage.dir(c), "photo_${id}_${System.currentTimeMillis()}.jpg")
         f.outputStream().use { square(b).compress(Bitmap.CompressFormat.JPEG, 90, it) }
         return f.path
     }

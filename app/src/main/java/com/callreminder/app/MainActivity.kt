@@ -925,7 +925,7 @@ fun RecorderCard(id: Long, path: String?, onChange: (String?) -> Unit) {
 
     fun startRec() {
         player?.release(); player = null
-        val f = File(c.filesDir, "voice_${id}_tmp.m4a")
+        val f = File(Storage.dir(c), "voice_${id}_tmp.m4a")
         try {
             recorder = MediaRecorder(c).apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -951,7 +951,7 @@ fun RecorderCard(id: Long, path: String?, onChange: (String?) -> Unit) {
         rec.release()
         val t = tmp ?: return
         if (ok && seconds >= 1) {
-            val final = File(c.filesDir, "voice_${id}_${System.currentTimeMillis()}.m4a")
+            val final = File(Storage.dir(c), "voice_${id}_${System.currentTimeMillis()}.m4a")
             t.renameTo(final)
             onChange(final.path)
         } else {

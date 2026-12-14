@@ -199,29 +199,33 @@ class RingService : Service() {
         nm.notify((r.id % 100000).toInt() + 10, n)
     }
 
+    /**
+     * Rings like an alarm clock: on the alarm volume, so silent and vibrate mode do not mute it,
+     * and it always vibrates. A reminder you can sleep through is no use.
+     */
     private fun startSound() {
-        val audio = getSystemService(AudioManager::class.java)
-        runCatching {
-            player = MediaPlayer().apply {
-                setAudioAttributes(
+        // The phone's ringtone; the alarm tone if the ringtone cannot be opened (e.g. right after a restart).
+        for (tone in listOf(Settings.System.DEFAULT_RINGTONE_URI, Settings.System.DEFAULT_ALARM_ALERT_URI)) {
+            val mp = MediaPlayer()
+            val ok = runCatching {
+                mp.setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
-                setDataSource(this@RingService, Settings.System.DEFAULT_RINGTONE_URI)
-                isLooping = true
-                prepare()
-                start()
-            }
+                mp.setDataSource(this@RingService, tone)
+                mp.isLooping = true
+                mp.prepare()
+                mp.start()
+            }.isSuccess
+            if (ok) { player = mp; break } else mp.release()
         }
-        if (audio.ringerMode != AudioManager.RINGER_MODE_SILENT) {
-            vibrator = getSystemService(VibratorManager::class.java).defaultVibrator
-            vibrator?.vibrate(
-                VibrationEffect.createWaveform(longArrayOf(0, 900, 700), 0),
-                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_RINGTONE)
-            )
-        }
+        vibrator = getSystemService(VibratorManager::class.java).defaultVibrator
+        vibrator?.vibrate(
+            VibrationEffect.createWaveform(longArrayOf(0, 900, 700), 0),
+            VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
+        )
     }
 
     private fun stopSound() {

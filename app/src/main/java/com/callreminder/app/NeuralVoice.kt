@@ -57,7 +57,7 @@ object NeuralVoice {
         return d.take(10).joinToString("") { "%02x".format(it) }
     }
 
-    private fun dir(c: Context) = File(c.filesDir, "voice_clips").apply { mkdirs() }
+    private fun dir(c: Context) = File(Storage.dir(c), "voice_clips").apply { mkdirs() }
 
     private fun spokenText(r: Reminder) = SpeechText.clean(text(r))
     private const val AGAIN = "Once again."
@@ -132,7 +132,7 @@ object NeuralVoice {
 
     /** espeak-ng (used for names the word list does not know) needs its data as real files. */
     private fun copyEspeakData(c: Context): File {
-        val root = File(c.filesDir, "kokoro")
+        val root = File(Storage.dir(c), "kokoro")
         val data = File(root, "espeak-ng-data")
         val marker = File(root, "ready_$DATA_VERSION")
         if (marker.exists()) return data
