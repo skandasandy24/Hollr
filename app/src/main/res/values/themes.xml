@@ -1,0 +1,7 @@
+<resources>
+    <color name="ic_launcher_background">#0F7B5F</color>
+    <style name="Theme.Hollr" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Hollr.Call" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>
