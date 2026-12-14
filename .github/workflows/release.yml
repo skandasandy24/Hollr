@@ -1,0 +1,67 @@
+# Every push to main builds Hollr and publishes it as the latest GitHub release.
+# The app checks that release and updates itself (see Updater.kt).
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", ".gitignore"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The voice model is ~180 MB in Git LFS; cache it so it is not downloaded on every build.
+      - name: List LFS files
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+      - name: Pull LFS files
+        run: git lfs pull
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Sign with the same key as the installed app, or Android refuses the update.
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+
+      - name: Version
+        run: |
+          echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 3))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug testDebugUnitTest --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "Hollr-v$VERSION_NAME.apk"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git log -1 --pretty=%B | grep -v '^Co-Authored-By' > notes.md
+          printf '\nInstall: download Hollr-v%s.apk on your Android phone (Android 12+) and open it. Installed copies update themselves.\n' "$VERSION_NAME" >> notes.md
+          gh release create "v$VERSION_NAME" "Hollr-v$VERSION_NAME.apk" \
+            --title "Hollr v$VERSION_NAME" --notes-file notes.md --latest \
+          || gh release upload "v$VERSION_NAME" "Hollr-v$VERSION_NAME.apk" --clobber

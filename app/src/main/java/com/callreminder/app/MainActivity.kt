@@ -93,8 +93,13 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT),
         )
         NeuralVoice.prepareAll(this)
+        Updater.schedule(this)
+        Updater.checkAsync(this, userAsked = false)
         setContent { AppTheme { App() } }
     }
+
+    override fun onResume() { super.onResume(); Updater.foreground = true }
+    override fun onPause() { Updater.foreground = false; super.onPause() }
 }
 
 private val timeFmt = DateTimeFormatter.ofPattern("h:mm a")
@@ -318,6 +323,7 @@ fun HomeScreen(onAdd: () -> Unit, onEdit: (Reminder) -> Unit, onSetup: () -> Uni
                         Text("${list.size} total", color = Ui.Muted, fontSize = 14.sp)
                     }
                     SetupBanner(onSetup)
+                    UpdateBanner()
                 }
             }
         }
@@ -514,7 +520,7 @@ fun SetupDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         containerColor = Ui.Sheet,
         title = { Text(if (checks.all { it.ok }) "All set" else "Finish setup") },
-        text = { Column { CheckRows(checks) } },
+        text = { Column { CheckRows(checks); UpdateSection() } },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
     )
 }

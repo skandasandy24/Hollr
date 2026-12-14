@@ -76,5 +76,8 @@ class AlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Scheduler.rescheduleAll(c)
+        if (i.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) return
+        Updater.schedule(c)
+        if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updater.notifyUpdated(c)
     }
 }

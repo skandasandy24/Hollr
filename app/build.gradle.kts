@@ -12,8 +12,9 @@ android {
         applicationId = "com.callreminder.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1"
+        // GitHub Actions sets these for every release (see .github/workflows/release.yml)
+        versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 3
+        versionName = System.getenv("VERSION_NAME") ?: "1.1"
         // the on-device voice engine ships for 64-bit ARM phones only (keeps the app smaller)
         ndk { abiFilters += "arm64-v8a" }
     }

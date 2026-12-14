@@ -7,7 +7,10 @@ An Android reminder app that rings you like a real phone call. When you answer, 
 - One-time, daily, weekday and weekly reminders, with retries when you miss a call, snooze, and a caller name and photo
 
 ## Install
-Download `Hollr-v1.0.apk` from the latest release and open it on your phone (Android 12 or newer).
+Download the latest `Hollr-v*.apk` from [Releases](https://github.com/skandasandy24/Hollr/releases/latest) and open it on your phone (Android 12 or newer, 64-bit).
+
+## Updates
+Hollr updates itself. Every push to `main` builds a new release with GitHub Actions; the app checks for it when you open it and every few hours on Wi-Fi, then downloads and installs it. The first time, Android asks you to allow Hollr to install apps. You can also check by hand under **Permissions → App updates**.
 
 ## Build
 JDK 17 and the Android SDK (compileSdk 36). Large voice files are stored with Git LFS, so run `git lfs pull` after cloning.
