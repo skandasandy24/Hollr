@@ -74,4 +74,4 @@ Kotlin and Jetpack Compose, minSdk 31, compileSdk 36. The offline voice is [Koko
 ./gradlew assembleDebug
 ```
 
-Every push to `main` is built, signed and published as a new release by [GitHub Actions](.github/workflows/release.yml); installed copies pick it up through the in-app updater ([Updater.kt](app/src/main/java/com/callreminder/app/Updater.kt)).
+Every push to `main` is built, signed and published as a new release by [GitHub Actions](.github/workflows/release.yml); installed copies pick it up through the in-app updater ([Updater.kt](app/src/main/java/com/hollr/app/Updater.kt)).

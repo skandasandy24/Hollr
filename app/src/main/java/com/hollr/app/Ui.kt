@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalTextApi::class)
 
-package com.callreminder.app
+package com.hollr.app
 
 import android.view.HapticFeedbackConstants
 import android.view.View

@@ -1,4 +1,4 @@
-package com.callreminder.app
+package com.hollr.app
 
 import android.app.AlarmManager
 import android.app.PendingIntent

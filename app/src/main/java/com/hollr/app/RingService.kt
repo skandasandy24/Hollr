@@ -1,4 +1,4 @@
-package com.callreminder.app
+package com.hollr.app
 
 import android.app.Notification
 import android.app.NotificationChannel

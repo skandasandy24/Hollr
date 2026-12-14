@@ -47,7 +47,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
-            android:taskAffinity="com.callreminder.app.call"
+            android:taskAffinity="com.hollr.app.call"
             android:theme="@style/Theme.Hollr.Call"
             android:turnScreenOn="true" />
 

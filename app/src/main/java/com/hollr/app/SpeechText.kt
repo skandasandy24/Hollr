@@ -1,4 +1,4 @@
-package com.callreminder.app
+package com.hollr.app
 
 /** Turns what the user typed into text a TTS voice reads clearly, in phrase-sized pieces. */
 object SpeechText {

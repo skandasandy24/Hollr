@@ -1,4 +1,4 @@
-package com.callreminder.app
+package com.hollr.app
 
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow

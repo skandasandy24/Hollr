@@ -1,4 +1,4 @@
-package com.callreminder.app
+package com.hollr.app
 
 import android.Manifest
 import android.app.NotificationManager

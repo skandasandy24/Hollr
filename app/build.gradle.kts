@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.callreminder.app"
+    namespace = "com.hollr.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.callreminder.app"
+        applicationId = "com.hollr.app"
         minSdk = 31
         targetSdk = 36
         // GitHub Actions sets these for every release (see .github/workflows/release.yml)

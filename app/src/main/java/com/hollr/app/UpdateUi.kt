@@ -1,4 +1,4 @@
-package com.callreminder.app
+package com.hollr.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.callreminder.app.Updater.State
+import com.hollr.app.Updater.State
 
 private fun State.line(): String? = when (this) {
     State.Idle -> null

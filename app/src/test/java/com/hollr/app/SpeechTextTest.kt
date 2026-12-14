@@ -1,4 +1,4 @@
-package com.callreminder.app
+package com.hollr.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
