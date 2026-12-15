@@ -5,7 +5,7 @@
 **Reminders that call you.** Hollr rings your phone like a real incoming call. When you answer, it speaks your reminder in a natural voice, or plays a message you recorded yourself. A notification is easy to swipe away; a ringing phone is not.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="260" alt="Home screen with today's calls as coloured cards and a month calendar">
+  <img src="docs/screenshots/home.png" width="260" alt="Home screen with today's calls as coloured cards">
   &nbsp;
   <img src="docs/screenshots/hollr-ringing.png" width="260" alt="Incoming reminder call in the Hollr theme, with a call-me hand to answer and a thumbs down to decline">
   &nbsp;
@@ -29,8 +29,8 @@ Needs Android 12 or newer on a 64-bit phone. The download is about 220 MB becaus
 ## Features
 
 ### Your day at a glance
-- **Today's calls** as coloured cards, grouped into morning, afternoon, evening and night, each with its own On/Off button.
-- **A calendar** with a dot for every reminder. Tap a day to see its calls or add one, and drag it down to show just the week.
+- **Today's calls** as coloured cards, grouped into morning, afternoon, evening and night. Tap a card to edit it.
+- **All reminders** in one list, sorted by day, with a switch to turn each one on or off.
 - **A double-ring clock dial:** drag the inner ring for the hour and the outer ring for the minutes, or type the time.
 
 <p align="center">
