@@ -232,7 +232,7 @@ private fun DateDialog(date: LocalDate, onDismiss: () -> Unit, onPick: (LocalDat
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.padding(16.dp).widthIn(max = 420.dp).clip(RoundedCornerShape(28.dp)).background(Ui.Card).padding(14.dp)) {
             MonthHeader(month, onMove = { by -> month.plusMonths(by).let { if (!it.isBefore(YearMonth.from(today))) month = it } })
-            MonthGrid(month, chosen, today, emptyList(), from = today) { chosen = it; month = YearMonth.from(it) }
+            MonthGrid(month, chosen, today, from = today) { chosen = it; month = YearMonth.from(it) }
             Spacer(Modifier.height(14.dp))
             BigButton("Set " + chosen.format(dateFmt), { onPick(chosen) })
         }

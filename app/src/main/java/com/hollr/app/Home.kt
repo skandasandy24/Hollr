@@ -5,7 +5,6 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -16,9 +15,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,13 +41,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -66,7 +59,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -77,7 +69,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class Tab { HOME, ALL, SETTINGS }
@@ -85,9 +76,6 @@ enum class Tab { HOME, ALL, SETTINGS }
 /** What the main screen shows; kept above the screens so it survives a trip to the editor. */
 class MainState {
     var tab by mutableStateOf(Tab.HOME)
-    var day by mutableStateOf(LocalDate.now())
-    /** 1 = whole month showing, 0 = just the chosen week. */
-    val calendar = Animatable(1f)
     /** The silent call preview is covering the screen. */
     var preview by mutableStateOf(false)
 }
@@ -138,14 +126,14 @@ private fun toggle(c: Context, r: Reminder, onEdit: (Reminder) -> Unit) {
 }
 
 @Composable
-fun MainScreen(s: MainState, onAdd: (LocalDate) -> Unit, onEdit: (Reminder) -> Unit) {
+fun MainScreen(s: MainState, onAdd: () -> Unit, onEdit: (Reminder) -> Unit) {
     val c = LocalContext.current
     val list by ReminderStore.flow(c).collectAsState()
     Box(Modifier.fillMaxSize().background(Ui.Bg)) {
         AnimatedContent(s.tab, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "tab") { t ->
             when (t) {
                 Tab.HOME -> HomeTab(s, list, onAdd, onEdit)
-                Tab.ALL -> AllTab(list, { onAdd(LocalDate.now()) }, onEdit)
+                Tab.ALL -> AllTab(list, onAdd, onEdit)
                 Tab.SETTINGS -> SettingsTab { s.preview = true }
             }
         }
@@ -158,10 +146,9 @@ fun MainScreen(s: MainState, onAdd: (LocalDate) -> Unit, onEdit: (Reminder) -> U
 
 @Composable
 private fun BottomBar(s: MainState, onTest: () -> Unit, modifier: Modifier) {
-    val back = if (s.tab == Tab.HOME) Ui.Card else Ui.Bg
     Box(
         modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(0f to back.copy(alpha = 0f), 0.35f to back))
+            .background(Brush.verticalGradient(0f to Ui.Bg.copy(alpha = 0f), 0.35f to Ui.Bg))
             .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp)
     ) {
         Row(
@@ -191,26 +178,21 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
     ) { Icon(icon, null, tint = fg, modifier = Modifier.size(23.dp)) }
 }
 
-/* ---------------- Home: one day ---------------- */
+/* ---------------- Home: today ---------------- */
 
 @Composable
-private fun HomeTab(s: MainState, list: List<Reminder>, onAdd: (LocalDate) -> Unit, onEdit: (Reminder) -> Unit) {
+private fun HomeTab(s: MainState, list: List<Reminder>, onAdd: () -> Unit, onEdit: (Reminder) -> Unit) {
     val c = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     val zone = ZoneId.systemDefault()
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    // Left open past midnight: move on to the new day if "today" was showing.
-    var lastToday by remember { mutableStateOf(today) }
-    LaunchedEffect(today) { if (s.day == lastToday) s.day = today; lastToday = today }
     val next = remember(list, now) {
         list.filter { it.enabled }.mapNotNull { r -> r.nextAt()?.let { r to it } }.minByOrNull { it.second }
     }
-    val groups = remember(list, s.day) {
-        list.filter { it.ringsOn(s.day) }.sortedWith(byTime).groupBy { partOf(it.hour) }
+    val groups = remember(list, today) {
+        list.filter { it.ringsOn(today) }.sortedWith(byTime).groupBy { partOf(it.hour) }
     }
-    var sheetPx by remember { mutableIntStateOf(0) }
-    val sheet = with(LocalDensity.current) { sheetPx.toDp() }
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
@@ -218,25 +200,18 @@ private fun HomeTab(s: MainState, list: List<Reminder>, onAdd: (LocalDate) -> Un
                 Image(painterResource(R.drawable.brand_icon), null, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        when (s.day) {
-                            today -> "Today's Calls"
-                            today.plusDays(1) -> "Tomorrow's Calls"
-                            else -> s.day.format(DateTimeFormatter.ofPattern("EEE, d MMMM"))
-                        },
-                        fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
+                    Text("Today's Calls", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(next?.let { "Next: " + nextLabel(it.second, now, zone) } ?: "No calls scheduled", fontSize = 13.sp, color = Ui.Muted)
                 }
-                CircleIconButton(Icons.Filled.Add, "New reminder") { onAdd(s.day) }
+                CircleIconButton(Icons.Filled.Add, "New reminder", onClick = onAdd)
             }
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = sheet + 12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = BAR_HEIGHT + 70.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item(key = "banners") { Column { SetupBanner { s.tab = Tab.SETTINGS }; UpdateBanner() } }
-                if (groups.isEmpty()) item(key = "empty") { EmptyDay(list.isEmpty()) { onAdd(s.day) } }
+                if (groups.isEmpty()) item(key = "empty") { EmptyDay(list.isEmpty(), onAdd) }
                 Part.entries.forEach { p ->
                     val items = groups[p] ?: return@forEach
                     item(key = p.name) {
@@ -248,12 +223,11 @@ private fun HomeTab(s: MainState, list: List<Reminder>, onAdd: (LocalDate) -> Un
                         }
                     }
                     items(items, key = { it.id }) { r ->
-                        CallCard(r, Modifier.animateItem(), onClick = { onEdit(r) }, onToggle = { toggle(c, r, onEdit) })
+                        CallCard(r, Modifier.animateItem()) { onEdit(r) }
                     }
                 }
             }
         }
-        CalendarSheet(s, list, today, Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetPx = it.height })
     }
 }
 
@@ -271,7 +245,7 @@ private fun nextLabel(at: Long, now: Long, zone: ZoneId): String {
 @Composable
 private fun EmptyDay(first: Boolean, onAdd: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(if (first) "No reminders yet" else "No calls on this day", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        Text(if (first) "No reminders yet" else "No calls today", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
         Spacer(Modifier.height(4.dp))
         Text("Create one and I'll call you at that time.", color = Ui.Muted, fontSize = 14.sp)
         Spacer(Modifier.height(18.dp))
@@ -305,13 +279,12 @@ fun CallerTile(r: Reminder, modifier: Modifier = Modifier, back: Color = Color.B
 }
 
 @Composable
-private fun CallCard(r: Reminder, modifier: Modifier, onClick: () -> Unit, onToggle: () -> Unit) {
+private fun CallCard(r: Reminder, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
     val accent = r.accent()
     val shade = Color.Black.copy(alpha = 0.22f)
     val bg by animateColorAsState(if (r.enabled) accent else Ui.Tile, tween(260), label = "card")
-    val passed = !r.enabled && r.nextAt() == null
     Column(
         modifier.fillMaxWidth().pressScale(source, 0.97f).clip(RoundedCornerShape(26.dp)).background(bg)
             .clickable(interactionSource = source, indication = ripple(color = Color.White)) { view.tick(); onClick() }
@@ -349,76 +322,19 @@ private fun CallCard(r: Reminder, modifier: Modifier, onClick: () -> Unit, onTog
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth().height(44.dp).bouncyClick(strong = true, pressed = 0.96f, onClick = onToggle)
-                .background(if (r.enabled) Color.White else Color.White.copy(alpha = 0.12f)),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
-        ) {
-            val fg = if (r.enabled) accent else Color.White
-            Icon(
-                when { r.enabled -> Icons.Filled.CheckCircle; passed -> Icons.Filled.Replay; else -> Icons.Filled.PowerSettingsNew },
-                null, tint = fg, modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(when { r.enabled -> "On"; passed -> "Time passed. Set it again"; else -> "Off. Tap to turn on" },
-                color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
     }
 }
 
-/* ---------------- Calendar ---------------- */
+/* ---------------- Calendar (the date picker in the editor) ---------------- */
 
 private val CELL = 44.dp
 
 @Composable
-private fun CalendarSheet(s: MainState, list: List<Reminder>, today: LocalDate, modifier: Modifier) {
-    val scope = rememberCoroutineScope()
-    val open = s.calendar
-    var month by remember(s.day) { mutableStateOf(YearMonth.from(s.day)) }
-    val range = with(LocalDensity.current) { (CELL * 4).toPx() }
-    fun settle(up: Boolean) {
-        if (!up) month = YearMonth.from(s.day)
-        scope.launch { open.animateTo(if (up) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) }
-    }
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Ui.Card)
-            .draggable(
-                rememberDraggableState { dy ->
-                    if (dy > 0) month = YearMonth.from(s.day)
-                    scope.launch { open.snapTo((open.value - dy / range).coerceIn(0f, 1f)) }
-                },
-                Orientation.Vertical,
-                onDragStopped = { v -> settle(if (abs(v) > 500f) v < 0 else open.value > 0.5f) }
-            )
-            .padding(horizontal = 12.dp)
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(24.dp)
-                .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Show or hide the month") { settle(open.targetValue < 0.5f) },
-            contentAlignment = Alignment.Center
-        ) { Box(Modifier.size(width = 40.dp, height = 4.dp).background(Ui.TileHigh, CircleShape)) }
-        MonthHeader(month, onMove = { by ->
-            // Squeezed to one week, the arrows step by week; otherwise by month.
-            if (open.targetValue < 0.5f) s.day = s.day.plusWeeks(by) else month = month.plusMonths(by)
-        }) {
-            if (s.day != today) Text(
-                "Today", color = Ui.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.bouncyClick { s.day = today }.background(Ui.Tile).padding(horizontal = 14.dp, vertical = 8.dp)
-            )
-        }
-        MonthGrid(month, s.day, today, list, open = { open.value }) { s.day = it }
-        Spacer(Modifier.navigationBarsPadding().height(BAR_HEIGHT + 20.dp))
-    }
-}
-
-@Composable
-fun MonthHeader(month: YearMonth, onMove: (Long) -> Unit, extra: @Composable () -> Unit = {}) {
+fun MonthHeader(month: YearMonth, onMove: (Long) -> Unit) {
     Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.CalendarMonth, null, tint = Ui.Text, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        extra()
         Arrow(Icons.AutoMirrored.Filled.ArrowBack, "Earlier") { onMove(-1) }
         Arrow(Icons.AutoMirrored.Filled.ArrowForward, "Later") { onMove(1) }
     }
@@ -431,24 +347,11 @@ private fun Arrow(icon: ImageVector, desc: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * A month of day tiles with a coloured dot per reminder. [open] squeezes it to the chosen week (0) or the whole month (1).
- * Days before [from] can't be picked.
- */
+/** A month of day tiles, for picking a date. Days before [from] can't be picked. */
 @Composable
-fun MonthGrid(
-    month: YearMonth, chosen: LocalDate, today: LocalDate, list: List<Reminder>,
-    open: () -> Float = { 1f }, from: LocalDate = LocalDate.MIN, onPick: (LocalDate) -> Unit,
-) {
+fun MonthGrid(month: YearMonth, chosen: LocalDate, today: LocalDate, from: LocalDate = LocalDate.MIN, onPick: (LocalDate) -> Unit) {
     val first = remember(month) { month.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
     val rows = remember(month) { ChronoUnit.DAYS.between(first, month.atEndOfMonth()).toInt() / 7 + 1 }
-    val dots = remember(list, first, rows, today) {
-        (0 until rows * 7).map { i ->
-            val d = first.plusDays(i.toLong())
-            list.filter { it.ringsOn(d) && (it.enabled || d.isBefore(today)) }.sortedWith(byTime).take(3).map { it.accent() }
-        }
-    }
-    val chosenRow = ChronoUnit.DAYS.between(first, chosen).toInt().floorDiv(7).coerceIn(0, rows - 1)
     val shownRows by animateFloatAsState(rows.toFloat(), spring(stiffness = Spring.StiffnessMediumLow), label = "rows")
     Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
         DayOfWeek.entries.forEach { w ->
@@ -460,17 +363,15 @@ fun MonthGrid(
     }
     Column(
         Modifier.fillMaxWidth().clipToBounds().layout { m, k ->
-            val cell = CELL.toPx()
             val p = m.measure(k.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-            val o = open()
-            layout(p.width, (cell + (shownRows - 1) * cell * o).roundToInt()) { p.place(0, (-chosenRow * cell * (1 - o)).roundToInt()) }
+            layout(p.width, (shownRows * CELL.toPx()).roundToInt()) { p.place(0, 0) }
         }
     ) {
         for (w in 0 until rows) Row(Modifier.fillMaxWidth().height(CELL)) {
             for (i in 0..6) {
                 val d = first.plusDays((w * 7 + i).toLong())
                 val ok = !d.isBefore(from)
-                DayTile(d, ok && YearMonth.from(d) == month, d == chosen, d == today, dots[w * 7 + i], ok) { onPick(d) }
+                DayTile(d, ok && YearMonth.from(d) == month, d == chosen, d == today, ok) { onPick(d) }
             }
         }
     }
@@ -479,7 +380,7 @@ fun MonthGrid(
 private val spokenDay = DateTimeFormatter.ofPattern("EEEE, d MMMM")
 
 @Composable
-private fun RowScope.DayTile(d: LocalDate, bright: Boolean, chosen: Boolean, today: Boolean, dots: List<Color>, canPick: Boolean, onClick: () -> Unit) {
+private fun RowScope.DayTile(d: LocalDate, bright: Boolean, chosen: Boolean, today: Boolean, canPick: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (chosen) Ui.Purple else if (bright) Ui.Tile else Ui.Tile.copy(alpha = 0.4f), tween(180), label = "day")
     val shape = RoundedCornerShape(13.dp)
     Column(
@@ -488,7 +389,7 @@ private fun RowScope.DayTile(d: LocalDate, bright: Boolean, chosen: Boolean, tod
             .background(bg)
             .semantics(mergeDescendants = true) {
                 selected = chosen
-                contentDescription = d.format(spokenDay) + (if (dots.isEmpty()) "" else ", has calls")
+                contentDescription = d.format(spokenDay)
             },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
@@ -497,9 +398,6 @@ private fun RowScope.DayTile(d: LocalDate, bright: Boolean, chosen: Boolean, tod
             color = when { chosen -> Color.White; today -> Ui.Lilac; bright -> Ui.Text; else -> Ui.Muted.copy(alpha = 0.6f) },
             fontWeight = if (chosen || today) FontWeight.Bold else FontWeight.Medium
         )
-        if (dots.isNotEmpty()) Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-            dots.forEach { Box(Modifier.size(4.dp).background(if (chosen) Color.White else lerp(it, Color.White, 0.3f), CircleShape)) }
-        }
     }
 }
 

@@ -69,7 +69,7 @@ data class Reminder(
         return null
     }
 
-    /** Does this reminder belong on [day] in the calendar? Repeating ones start on the day they were created (the id is that time). */
+    /** Does this reminder belong on [day]? Repeating ones start on the day they were created (the id is that time). */
     fun ringsOn(day: LocalDate): Boolean {
         if (repeat == Repeat.NONE) return date == day
         if (day.isBefore(Instant.ofEpochMilli(id).atZone(ZoneId.systemDefault()).toLocalDate())) return false

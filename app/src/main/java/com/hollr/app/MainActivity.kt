@@ -110,11 +110,10 @@ fun App() {
 
     val main = remember { MainState() }
 
-    /** A new reminder for the day picked in the calendar: 9 AM on a later day, otherwise five minutes from now. */
-    fun newReminder(day: LocalDate) {
+    /** A new reminder, five minutes from now. */
+    fun newReminder() {
         val t = LocalDateTime.now().plusMinutes(5)
-        editing = if (day.isAfter(LocalDate.now())) Reminder(id = System.currentTimeMillis(), date = day)
-        else Reminder(id = System.currentTimeMillis(), hour = t.hour, minute = t.minute, date = t.toLocalDate())
+        editing = Reminder(id = System.currentTimeMillis(), hour = t.hour, minute = t.minute, date = t.toLocalDate())
     }
 
     // Remember the last reminder being edited so the editor can animate out after closing.
