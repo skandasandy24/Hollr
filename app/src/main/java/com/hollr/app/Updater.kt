@@ -228,7 +228,7 @@ object Updater {
             PackageInstaller.STATUS_FAILURE_ABORTED -> _state.value = State.Available(version)
             else -> {
                 Log.w(TAG, "install failed: $status ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
-                _state.value = State.Failed("Install failed. Try again from Settings.")
+                _state.value = State.Failed("Install failed. Tap Check now to try again.")
             }
         }
     }

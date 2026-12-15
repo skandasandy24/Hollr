@@ -42,8 +42,8 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
-          mkdir -p ~/.android
-          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hollr.keystore"
+          echo "SIGNING_KEYSTORE=$RUNNER_TEMP/hollr.keystore" >> "$GITHUB_ENV"
 
       - name: Version
         run: |
@@ -55,6 +55,14 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug testDebugUnitTest --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk "Hollr-v$VERSION_NAME.apk"
+
+      - name: Check the signature matches the installed app
+        env:
+          CERT: 6fc765fa229471c97ba344653864019847840eef2a77dfb9318aad5200319a49
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs "Hollr-v$VERSION_NAME.apk" | tee certs.txt
+          grep -q "SHA-256 digest: $CERT" certs.txt
 
       - name: Publish release
         env:

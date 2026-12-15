@@ -21,6 +21,10 @@ android {
     // model files are read straight from the APK, so keep them uncompressed
     androidResources { noCompress += listOf("onnx", "bin") }
 
+    // GitHub Actions passes the key by path: its runners don't keep debug.keystore where Gradle looks for it,
+    // and a silently generated key makes an APK that phones refuse as an update.
+    System.getenv("SIGNING_KEYSTORE")?.let { signingConfigs.getByName("debug").storeFile = file(it) }
+
     buildTypes {
         release { isMinifyEnabled = false }
     }
