@@ -42,14 +42,14 @@ Needs Android 12 or newer on a 64-bit phone. The download is about 220 MB becaus
 ### Rings like a real call
 - Full-screen incoming call that wakes the screen and shows over the lock screen.
 - **Two call themes**, chosen in Settings:
-  - **Phone** matches your phone's own call screen: Samsung One UI, Google Pixel, Xiaomi, OPPO / OnePlus / realme and vivo are recognised automatically.
-  - **Hollr** is black and purple like the logo, with the call-me hand to answer and a thumbs down to decline.
-- **The caller's photo** in a circle, or dimmed across the whole screen. You can preview the call without ringing.
+  - **Phone** matches your phone's own call screen: Samsung One UI, Google Pixel, Xiaomi, OPPO / OnePlus / realme and vivo are recognised automatically. This is the default.
+  - **Hollr** is black and purple like the logo, with the call-me hand to answer and a thumbs down to decline. Show the caller's photo in a circle, or dimmed across the whole screen.
+- **Preview the call** in Settings without ringing.
 - **Swipe to answer or decline**, so a stray touch can't do it by accident.
 - Rings on the **alarm volume**, so silent and vibrate mode don't mute it, and it always vibrates.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" width="260" alt="Settings: choosing the Phone or Hollr theme and a circle or full-screen photo">
+  <img src="docs/screenshots/settings.png" width="260" alt="Settings: the Hollr call theme with its circle and full-screen photo choices">
   &nbsp;
   <img src="docs/screenshots/hollr-fullscreen.png" width="260" alt="Hollr theme with the caller's photo dimmed across the whole screen">
   &nbsp;

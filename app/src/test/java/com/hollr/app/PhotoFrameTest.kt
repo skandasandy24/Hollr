@@ -42,6 +42,12 @@ class PhotoFrameTest {
         assertTrue(f.cy - 100 * f.scale <= 0.001f && f.cy + 100 * f.scale >= 0.999f)
     }
 
+    @Test fun onlyTheHollrThemeShowsTheFullPhoto() {
+        assertEquals(false, CallLooks.parse("PHONE FULL").fullPhoto)
+        assertEquals(true, CallLooks.parse("HOLLR FULL").fullPhoto)
+        assertEquals(false, CallLooks.parse("HOLLR CIRCLE").fullPhoto)
+    }
+
     @Test fun unknownCallLookFallsBackToThePhone() {
         assertEquals(CallLook(), CallLooks.parse(""))
         assertEquals(CallLook(CallTheme.HOLLR, CallPhoto.CIRCLE), CallLooks.parse("HOLLR ???"))

@@ -2,11 +2,16 @@ package com.hollr.app
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,7 +71,10 @@ enum class CallTheme(val label: String) { PHONE("Phone"), HOLLR("Hollr") }
 
 enum class CallPhoto(val label: String) { CIRCLE("Circle"), FULL("Full screen") }
 
-data class CallLook(val theme: CallTheme = CallTheme.PHONE, val photo: CallPhoto = CallPhoto.CIRCLE)
+data class CallLook(val theme: CallTheme = CallTheme.PHONE, val photo: CallPhoto = CallPhoto.CIRCLE) {
+    /** The photo style belongs to the Hollr theme; the Phone theme ignores it but it stays remembered. */
+    val fullPhoto get() = theme == CallTheme.HOLLR && photo == CallPhoto.FULL
+}
 
 /** The chosen call look. Kept with the reminders, so it is readable before the phone is first unlocked. */
 object CallLooks {
@@ -109,16 +117,16 @@ val LocalCallScene = compositionLocalOf { CallScene(CallTheme.PHONE, null) }
 @Composable
 fun WithCallLook(look: CallLook, r: Reminder, content: @Composable () -> Unit) {
     val scene = remember(look, r.photo) {
-        CallScene(look.theme, if (look.photo == CallPhoto.FULL) r.photo?.let(Photos::reopen) else null)
+        CallScene(look.theme, if (look.fullPhoto) r.photo?.let(Photos::reopen) else null)
     }
     CompositionLocalProvider(LocalCallScene provides scene, content = content)
 }
 
 /** The caller's photo over the whole screen, dimmed, and darker behind the name and the buttons. */
 @Composable
-fun FullPhoto(p: PickedPhoto) {
+private fun FullPhoto(p: PickedPhoto) {
     val image = remember(p) { p.picture.asImageBitmap() }
-    val low = if (LocalCallScene.current.theme == CallTheme.HOLLR) Color(0xFF160A38) else Color.Black
+    val low = Color(0xFF160A38)
     Canvas(Modifier.fillMaxSize().background(Color(p.edge))) {
         val w = image.width.toFloat(); val h = image.height.toFloat()
         val plain = p.plain
@@ -325,12 +333,19 @@ fun CallScreenCard(onPreview: () -> Unit) {
                 LookChoice(look.copy(theme = t), r, t.label, "${t.label} call theme", look.theme == t, Modifier.weight(1f)) { CallLooks.save(c, look.copy(theme = t)) }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text("Caller photo", fontSize = 13.sp, color = Ui.Muted)
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CallPhoto.entries.forEach { p ->
-                LookChoice(look.copy(photo = p), r, p.label, "${p.label} caller photo", look.photo == p, Modifier.weight(1f)) { CallLooks.save(c, look.copy(photo = p)) }
+        // The Phone theme copies the phone's own call screen, so only Hollr has photo styles.
+        AnimatedVisibility(look.theme == CallTheme.HOLLR, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column {
+                Spacer(Modifier.height(16.dp))
+                Text("Caller photo", fontSize = 13.sp, color = Ui.Muted)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CallPhoto.entries.forEach { p ->
+                        LookChoice(CallLook(CallTheme.HOLLR, p), r, p.label, "${p.label} caller photo", look.photo == p, Modifier.weight(1f)) {
+                            CallLooks.save(c, CallLook(CallTheme.HOLLR, p))
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(14.dp))

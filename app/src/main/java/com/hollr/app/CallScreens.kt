@@ -124,7 +124,6 @@ private fun CallText(content: @Composable () -> Unit) =
 /** One UI 9 default call background: dark top, violet/blue middle, peach on the right, lavender bottom. */
 @Composable
 private fun OneUiBackground() {
-    LocalCallScene.current.full?.let { FullPhoto(it); return }
     val left = arrayOf(
         0f to Color(0xFF121318), 0.12f to Color(0xFF14141B), 0.25f to Color(0xFF252230), 0.35f to Color(0xFF3E3659),
         0.45f to Color(0xFF56599A), 0.55f to Color(0xFF6964A0), 0.65f to Color(0xFF827A99), 0.75f to Color(0xFF8E8799),
@@ -160,7 +159,6 @@ private fun OneUiBackground() {
 
 @Composable
 private fun Backdrop(skin: Skin) {
-    LocalCallScene.current.full?.let { FullPhoto(it); return }
     val s = dynamicDarkColorScheme(LocalContext.current)
     when (skin) {
         Skin.ONE_UI -> OneUiBackground()
@@ -175,8 +173,6 @@ private fun Backdrop(skin: Skin) {
 
 @Composable
 fun Avatar(name: String, size: Int, skin: Skin, photo: String? = null) {
-    // The photo already fills the screen: keep the space, skip the circle.
-    if (LocalCallScene.current.full != null) { Spacer(Modifier.size(size.dp)); return }
     val s = dynamicDarkColorScheme(LocalContext.current)
     val initial = name.trim().firstOrNull()?.uppercaseChar()
     val bmp = remember(photo) { Photos.load(photo)?.asImageBitmap() }
