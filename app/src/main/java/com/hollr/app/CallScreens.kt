@@ -45,7 +45,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -65,7 +68,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Call screen skins, always picked from the detected phone (brand + UI family + UI version).
+ * Skins for the "Phone" call theme, always picked from the detected phone (brand + UI family + UI version).
+ * The "Hollr" theme lives in CallLook.kt.
  */
 enum class Skin(val label: String) {
     ONE_UI("Samsung One UI 7 and newer"),
@@ -120,6 +124,7 @@ private fun CallText(content: @Composable () -> Unit) =
 /** One UI 9 default call background: dark top, violet/blue middle, peach on the right, lavender bottom. */
 @Composable
 private fun OneUiBackground() {
+    LocalCallScene.current.full?.let { FullPhoto(it); return }
     val left = arrayOf(
         0f to Color(0xFF121318), 0.12f to Color(0xFF14141B), 0.25f to Color(0xFF252230), 0.35f to Color(0xFF3E3659),
         0.45f to Color(0xFF56599A), 0.55f to Color(0xFF6964A0), 0.65f to Color(0xFF827A99), 0.75f to Color(0xFF8E8799),
@@ -155,6 +160,7 @@ private fun OneUiBackground() {
 
 @Composable
 private fun Backdrop(skin: Skin) {
+    LocalCallScene.current.full?.let { FullPhoto(it); return }
     val s = dynamicDarkColorScheme(LocalContext.current)
     when (skin) {
         Skin.ONE_UI -> OneUiBackground()
@@ -169,6 +175,8 @@ private fun Backdrop(skin: Skin) {
 
 @Composable
 fun Avatar(name: String, size: Int, skin: Skin, photo: String? = null) {
+    // The photo already fills the screen: keep the space, skip the circle.
+    if (LocalCallScene.current.full != null) { Spacer(Modifier.size(size.dp)); return }
     val s = dynamicDarkColorScheme(LocalContext.current)
     val initial = name.trim().firstOrNull()?.uppercaseChar()
     val bmp = remember(photo) { Photos.load(photo)?.asImageBitmap() }
@@ -199,6 +207,7 @@ private fun BoxWithConstraintsScope.At(fx: Float, fy: Float, size: Dp, content: 
 
 @Composable
 fun RingScreen(skin: Skin, r: Reminder, onAnswer: () -> Unit, onDecline: () -> Unit, onSnooze: () -> Unit) = CallText {
+    if (LocalCallScene.current.theme == CallTheme.HOLLR) { HollrRing(r, onAnswer, onDecline, onSnooze); return@CallText }
     when (skin) {
         Skin.ONE_UI -> OneUiRing(r, onAnswer, onDecline, onSnooze)
         Skin.ONE_UI_CLASSIC -> OneUiClassicRing(r, onAnswer, onDecline, onSnooze)
@@ -319,7 +328,11 @@ private fun Labeled(label: String, content: @Composable () -> Unit) {
 
 /** Drag the round button outwards in any direction past the threshold. */
 @Composable
-private fun SwipeCircle(color: Color, icon: ImageVector, label: String, size: Dp, onTrigger: () -> Unit) {
+private fun SwipeCircle(color: Color, icon: ImageVector, label: String, size: Dp, onTrigger: () -> Unit) =
+    SwipeCircle(SolidColor(color), rememberVectorPainter(icon), label, size, 0.44f, onTrigger)
+
+@Composable
+internal fun SwipeCircle(fill: Brush, icon: Painter, label: String, size: Dp, iconPart: Float, onTrigger: () -> Unit) {
     val offset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val scope = rememberCoroutineScope()
     val threshold = with(LocalDensity.current) { 110.dp.toPx() }
@@ -343,7 +356,7 @@ private fun SwipeCircle(color: Color, icon: ImageVector, label: String, size: Dp
         Box(
             Modifier
                 .offset { IntOffset(offset.value.x.roundToInt(), offset.value.y.roundToInt()) }
-                .size(size).clip(CircleShape).background(color)
+                .size(size).clip(CircleShape).background(fill)
                 .semantics { onClick(label) { onTrigger(); true } }
                 .pointerInput(Unit) {
                     detectDragGestures(
@@ -359,7 +372,7 @@ private fun SwipeCircle(color: Color, icon: ImageVector, label: String, size: Dp
                 },
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, label, tint = Color.White, modifier = Modifier.size(size * 0.44f))
+            Icon(icon, label, tint = Color.White, modifier = Modifier.size(size * iconPart))
         }
     }
 }
@@ -440,6 +453,7 @@ fun InCallScreen(
     skin: Skin, r: Reminder, seconds: Int, status: String, speakerOn: Boolean,
     onSpeaker: () -> Unit, onReplay: () -> Unit, onSnooze: () -> Unit, onEnd: () -> Unit,
 ) = CallText {
+    if (LocalCallScene.current.theme == CallTheme.HOLLR) { HollrInCall(r, clock(seconds), status, speakerOn, onSpeaker, onReplay, onSnooze, onEnd); return@CallText }
     if (skin == Skin.ONE_UI) OneUiInCall(r, seconds, status, speakerOn, onSpeaker, onReplay, onSnooze, onEnd)
     else ClassicInCall(skin, r, seconds, status, speakerOn, onSpeaker, onReplay, onSnooze, onEnd)
 }
@@ -560,6 +574,7 @@ private fun CallButton(skin: Skin, icon: ImageVector, label: String, active: Boo
 
 @Composable
 fun EndedScreen(skin: Skin, r: Reminder) = CallText {
+    if (LocalCallScene.current.theme == CallTheme.HOLLR) { HollrEnded(r); return@CallText }
     val name = r.callerName.ifBlank { "Reminder" }
     if (skin == Skin.ONE_UI) {
         BoxWithConstraints(Modifier.fillMaxSize()) {

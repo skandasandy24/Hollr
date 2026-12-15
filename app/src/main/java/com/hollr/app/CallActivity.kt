@@ -44,6 +44,7 @@ class CallActivity : ComponentActivity() {
         reminder = ReminderStore.get(this, id) ?: run { finish(); return }
         audio = CallAudio(this)
         val skin = Skins.resolve(this)
+        val look = CallLooks.flow(this).value
 
         // If the ring times out (missed) while this screen is up, close it.
         lifecycleScope.launch {
@@ -66,7 +67,7 @@ class CallActivity : ComponentActivity() {
         if (intent.getBooleanExtra("answer", false)) answer()
 
         setContent {
-            MaterialTheme(colorScheme = dynamicDarkColorScheme(this)) {
+            MaterialTheme(colorScheme = dynamicDarkColorScheme(this)) { WithCallLook(look, reminder) {
                 when (phase) {
                     Phase.RINGING -> RingScreen(skin, reminder, ::answer, ::decline, ::snooze)
                     Phase.IN_CALL -> InCallScreen(
@@ -78,7 +79,7 @@ class CallActivity : ComponentActivity() {
                     )
                     Phase.ENDED -> EndedScreen(skin, reminder)
                 }
-            }
+            } }
         }
     }
 

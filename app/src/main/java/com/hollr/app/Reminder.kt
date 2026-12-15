@@ -7,8 +7,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 enum class Repeat(val label: String) {
@@ -65,6 +67,17 @@ data class Reminder(
             if (ok) return at.toInstant().toEpochMilli()
         }
         return null
+    }
+
+    /** Does this reminder belong on [day] in the calendar? Repeating ones start on the day they were created (the id is that time). */
+    fun ringsOn(day: LocalDate): Boolean {
+        if (repeat == Repeat.NONE) return date == day
+        if (day.isBefore(Instant.ofEpochMilli(id).atZone(ZoneId.systemDefault()).toLocalDate())) return false
+        return when (repeat) {
+            Repeat.WEEKDAYS -> day.dayOfWeek != DayOfWeek.SATURDAY && day.dayOfWeek != DayOfWeek.SUNDAY
+            Repeat.WEEKLY -> day.dayOfWeek == date.dayOfWeek
+            else -> true
+        }
     }
 
     fun toJson(): JSONObject = JSONObject()
@@ -139,7 +152,7 @@ object ReminderStore {
     fun delete(c: Context, id: Long) {
         all(c).find { it.id == id }?.let { r ->
             r.recording?.let { File(it).delete() }
-            r.photo?.let { File(it).delete() }
+            Photos.delete(r.photo)
             runCatching { NeuralVoice.clip(c, r).delete() }
         }
         write(c, all(c).filter { it.id != id })

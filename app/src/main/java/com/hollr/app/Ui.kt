@@ -6,6 +6,26 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -27,8 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -40,24 +58,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Palette from the Hollr icon: near-black plum, deep indigo into the icon's violet glow, lavender haze, white sheet. */
+/** Near-black screens, dark grey cards, white main buttons, and the logo's purple for whatever is selected. */
 object Ui {
-    val Ink = Color(0xFF0B0716)
-    val Navy = Color(0xFF22145A)
-    val Blue = Color(0xFF6A4AD6)
-    val Sky = Color(0xFFC9B6FF)
-    val Violet = Color(0xFF9A7BF2)
-    /** The icon's purple, used for every accent (selected pills, main buttons, switches). */
+    val Bg = Color(0xFF0C0C0E)
+    val Card = Color(0xFF19191C)
+    val Tile = Color(0xFF29292D)
+    val TileHigh = Color(0xFF3B3B41)
+    val Line = Color(0xFF2C2C31)
+    val Text = Color(0xFFFFFFFF)
+    val Muted = Color(0xFFA0A0AA)
+    /** Text on the white buttons. */
+    val OnWhite = Color(0xFF111114)
     val Purple = Color(0xFF7652E6)
-    val Sheet = Color(0xFFFFFFFF)
-    val Text = Color(0xFF101217)
-    val Muted = Color(0xFF7C818E)
-    val Tile = Color(0xFFF1F2F5)
-    val Line = Color(0xFFE9EAEF)
-    val SearchBg = Color(0xFF1A1B22)
-    val Good = Color(0xFF1F9D57)
-    val Warn = Color(0xFFFFF3E2)
+    /** Purple that stays readable as text or a small icon on the dark cards. */
+    val Lilac = Color(0xFFB39DFF)
+    val Good = Color(0xFF3CCB7F)
+    val Bad = Color(0xFFFF8A73)
+    val Morning = Color(0xFF45D19A)
+    val Afternoon = Color(0xFFFF8A73)
+    val Evening = Color(0xFFB39DFF)
+    val Night = Color(0xFF7FB2FF)
+    /** Reminder card colours; white text is readable on all of them. */
+    val Cards = listOf(Purple, Color(0xFFCB3F2D), Color(0xFF14804A), Color(0xFF2563EB), Color(0xFFB45309), Color(0xFFB8246E))
 }
+
+/** Every reminder keeps the same card colour for life. */
+fun Reminder.accent(): Color = Ui.Cards[((id xor (id ushr 7)) and Long.MAX_VALUE).rem(Ui.Cards.size).toInt()]
 
 private fun inter(w: Int) = Font(R.font.inter, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 
@@ -77,38 +103,28 @@ private fun Typography.withFont(f: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = f),
 )
 
-private val scheme = lightColorScheme(
+private val scheme = darkColorScheme(
     primary = Ui.Purple, onPrimary = Color.White,
     primaryContainer = Ui.Tile, onPrimaryContainer = Ui.Text,
-    secondary = Ui.Blue, onSecondary = Color.White,
-    secondaryContainer = Color(0xFFECE6FD), onSecondaryContainer = Ui.Text,
-    tertiary = Ui.Violet,
-    background = Ui.Sheet, onBackground = Ui.Text,
-    surface = Ui.Sheet, onSurface = Ui.Text,
+    secondary = Ui.Lilac, onSecondary = Ui.OnWhite,
+    secondaryContainer = Ui.Tile, onSecondaryContainer = Ui.Text,
+    tertiary = Ui.Lilac,
+    background = Ui.Bg, onBackground = Ui.Text,
+    surface = Ui.Bg, onSurface = Ui.Text,
     surfaceVariant = Ui.Tile, onSurfaceVariant = Ui.Muted,
-    surfaceContainerHigh = Color(0xFFF6F7F9), surfaceContainerHighest = Ui.Tile,
-    outline = Color(0xFFC9CCD4), outlineVariant = Ui.Line,
+    surfaceContainerHigh = Ui.Card, surfaceContainerHighest = Ui.Tile,
+    outline = Ui.TileHigh, outlineVariant = Ui.Line,
 )
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, typography = Typography().withFont(Inter), content = content)
-}
-
-/** The glowing header: dark navy into electric blue, a soft white bloom and a violet haze. */
-val heroBrush: Brush
-    get() = Brush.verticalGradient(0f to Ui.Ink, 0.45f to Ui.Navy, 1f to Ui.Blue)
-
-@Composable
-fun HeroBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier.background(heroBrush)) {
-        Box(Modifier.matchParentSize().background(
-            Brush.radialGradient(listOf(Ui.Sky.copy(alpha = 0.55f), Color.Transparent), center = Offset(900f, 620f), radius = 700f)
-        ))
-        Box(Modifier.matchParentSize().background(
-            Brush.radialGradient(listOf(Ui.Violet.copy(alpha = 0.45f), Color.Transparent), center = Offset(80f, 900f), radius = 650f)
-        ))
-        content()
+    MaterialTheme(colorScheme = scheme, typography = Typography().withFont(Inter)) {
+        // Plain text is white Inter with natural spacing (Material's default is spaced out).
+        CompositionLocalProvider(
+            LocalContentColor provides Ui.Text,
+            LocalTextStyle provides TextStyle(fontFamily = Inter, fontSize = 16.sp, letterSpacing = 0.sp),
+            content = content
+        )
     }
 }
 
@@ -150,83 +166,158 @@ fun Modifier.bouncyClick(
         }
 }
 
-val Caps = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.6.sp)
-
+/** Small heading with an optional icon. */
 @Composable
-fun SectionLabel(text: String) {
-    Text(text.uppercase(), style = Caps, color = Ui.Muted, modifier = Modifier.padding(bottom = 8.dp))
-}
-
-/** Selectable pill: black when chosen, soft grey otherwise. */
-@Composable
-fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) Ui.Purple else Ui.Tile, tween(220), label = "pillBg")
-    val fg by animateColorAsState(if (selected) Color.White else Ui.Text, tween(220), label = "pillFg")
-    Box(
-        Modifier.bouncyClick(onClick = onClick).clip(RoundedCornerShape(50)).background(bg)
-            .heightIn(min = 40.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+fun SectionLabel(text: String, color: Color = Ui.Text, icon: ImageVector? = null) {
+    Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (icon != null) {
+            Spacer(Modifier.width(6.dp))
+            Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
-/** Big rounded primary button, like "Become a Customer". */
+/** Dark rounded card that groups one part of a screen. */
 @Composable
-fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, dark: Boolean = true, icon: ImageVector? = null) {
+fun CardBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ui.Card).padding(16.dp), content = content)
+}
+
+/** One choice out of a few: a pill with a radio dot that fills purple when chosen. [radio] false makes it a plain button. */
+@Composable
+fun Pill(text: String, selected: Boolean, radio: Boolean = true, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) Ui.TileHigh else if (radio) Color.Transparent else Ui.Tile, tween(220), label = "pillBg")
+    val edge by animateColorAsState(if (selected || !radio) Color.Transparent else Ui.TileHigh, tween(220), label = "pillEdge")
+    val dot by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "pillDot")
     Row(
-        modifier.fillMaxWidth().height(56.dp).bouncyClick(strong = dark, pressed = 0.96f, onClick = onClick)
-            .clip(RoundedCornerShape(50))
-            .then(if (dark) Modifier.background(Ui.Purple) else Modifier.border(1.5.dp, Ui.Purple, RoundedCornerShape(50))),
+        Modifier.bouncyClick(onClick = onClick).background(bg).border(1.dp, edge, RoundedCornerShape(50))
+            .semantics { if (radio) { this.selected = selected; role = Role.RadioButton } }
+            .heightIn(min = 42.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (radio) {
+            Box(
+                Modifier.size(14.dp).border(1.5.dp, if (selected) Color.White else Ui.Muted, CircleShape),
+                contentAlignment = Alignment.Center
+            ) { Box(Modifier.size(11.dp).graphicsLayer { scaleX = dot; scaleY = dot }.background(Ui.Purple, CircleShape)) }
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, color = Ui.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Big rounded button: white for the main action ([main]), dark grey for the others. */
+@Composable
+fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolean = true, icon: ImageVector? = null) {
+    val fg = if (main) Ui.OnWhite else Ui.Text
+    Row(
+        modifier.fillMaxWidth().height(56.dp).bouncyClick(strong = main, pressed = 0.96f, onClick = onClick)
+            .background(if (main) Color.White else Ui.Tile),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = if (dark) Color.White else Ui.Purple, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, color = if (dark) Color.White else Ui.Purple, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-/** Square action tile: small black icon square top-left, caps label bottom-left. */
+/** Square choice with an icon on top, purple when chosen. */
 @Composable
-fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun IconTile(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) Ui.Purple else Ui.Card, tween(220), label = "tileBg")
     Column(
-        modifier.height(86.dp).bouncyClick(RoundedCornerShape(14.dp), pressed = 0.9f, onClick = onClick)
-            .background(Color.White.copy(alpha = 0.94f)).padding(10.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+        modifier.height(84.dp).bouncyClick(RoundedCornerShape(20.dp), pressed = 0.92f, onClick = onClick).background(bg)
+            .semantics { this.selected = selected; role = Role.RadioButton }.padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
-        Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(Ui.Purple), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(15.dp))
-        }
-        Text(label.uppercase(), style = Caps, color = Ui.Text, maxLines = 1)
+        Icon(icon, null, tint = Ui.Text, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = Ui.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
-/** Filled text field on the white sheet. */
+/** Fat track with a dot per step and a white knob showing the value. Drag it or tap a step. */
+@Composable
+fun DotSlider(value: Int, steps: Int, desc: String, knobText: (Int) -> String, onChange: (Int) -> Unit) {
+    val view = LocalView.current
+    val current by rememberUpdatedState(value)
+    val change by rememberUpdatedState(onChange)
+    fun set(v: Int) { if (v != current) { view.tick(); change(v) } }
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(44.dp)
+            .semantics {
+                contentDescription = desc
+                stateDescription = knobText(value)
+                progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), 0f..(steps - 1).toFloat(), steps - 2)
+                setProgress { set(it.roundToInt().coerceIn(0, steps - 1)); true }
+            }
+            .pointerInput(steps) {
+                val half = 22.dp.toPx()
+                detectTapGestures { p -> set((((p.x - half) / (size.width - 2 * half)) * (steps - 1)).roundToInt().coerceIn(0, steps - 1)) }
+            }
+            .pointerInput(steps) {
+                val half = 22.dp.toPx()
+                detectHorizontalDragGestures { ch, _ ->
+                    ch.consume()
+                    set((((ch.position.x - half) / (size.width - 2 * half)) * (steps - 1)).roundToInt().coerceIn(0, steps - 1))
+                }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val gap = (maxWidth - 44.dp) / (steps - 1)
+        val x by animateDpAsState(gap * value, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium), label = "knob")
+        Box(Modifier.fillMaxWidth().height(36.dp).background(Ui.Tile, RoundedCornerShape(50)))
+        Box(Modifier.width(x.coerceAtLeast(0.dp) + 40.dp).height(36.dp).background(Ui.Purple, RoundedCornerShape(50)))
+        for (i in 0 until steps) {
+            Box(Modifier.offset(x = gap * i + 19.dp).size(6.dp).background(Color.White.copy(alpha = if (i <= value) 0.45f else 0.2f), CircleShape))
+        }
+        Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.size(44.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            Text(knobText(value), color = Ui.Purple, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Dark outlined text field. */
 @Composable
 fun SheetField(
     value: String, onValueChange: (String) -> Unit, label: String,
     singleLine: Boolean = true, minLines: Int = 1,
     keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
 ) {
-    TextField(
+    OutlinedTextField(
         value = value, onValueChange = onValueChange, label = { Text(label) },
         singleLine = singleLine, minLines = minLines, keyboardOptions = keyboardOptions,
-        shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Ui.Tile, unfocusedContainerColor = Ui.Tile,
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-            focusedLabelColor = Ui.Muted, unfocusedLabelColor = Ui.Muted, cursorColor = Ui.Purple,
+        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Ui.Purple, unfocusedBorderColor = Ui.TileHigh,
+            focusedLabelColor = Ui.Lilac, unfocusedLabelColor = Ui.Muted, cursorColor = Ui.Lilac,
         )
     )
 }
 
 @Composable
-fun CircleIconButton(icon: ImageVector, desc: String, onClick: () -> Unit, light: Boolean = true) {
+fun CircleIconButton(icon: ImageVector, desc: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).bouncyClick(CircleShape, pressed = 0.85f, onClick = onClick)
-            .background(if (light) Color.White.copy(alpha = 0.12f) else Ui.Tile),
+        modifier.size(44.dp).bouncyClick(CircleShape, pressed = 0.85f, onClick = onClick).background(Ui.Tile),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, desc, tint = if (light) Color.White else Ui.Text, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, desc, tint = Ui.Text, modifier = Modifier.size(20.dp)) }
 }
+
+/** Back button, centred title and one more round button, shared by the full-screen pages. */
+@Composable
+fun PageBar(title: String, onBack: () -> Unit, icon: ImageVector, desc: String, onIcon: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack)
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        CircleIconButton(icon, desc, onClick = onIcon)
+    }
+}
+
+@Composable
+fun switchColors() = SwitchDefaults.colors(
+    checkedTrackColor = Ui.Purple, checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
+    uncheckedTrackColor = Ui.Tile, uncheckedThumbColor = Ui.Muted, uncheckedBorderColor = Color.Transparent,
+)

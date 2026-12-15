@@ -55,10 +55,10 @@ fun UpdateBanner() {
     Row(
         Modifier.fillMaxWidth()
             .then(if (action != null) Modifier.bouncyClick(RoundedCornerShape(16.dp), pressed = 0.97f, onClick = action) else Modifier)
-            .background(Color(0xFFEFEAFD), RoundedCornerShape(16.dp)).padding(14.dp),
+            .background(Color(0xFF261D4A), RoundedCornerShape(16.dp)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.SystemUpdate, null, tint = Ui.Purple)
+        Icon(Icons.Filled.SystemUpdate, null, tint = Ui.Lilac)
         Spacer(Modifier.width(10.dp))
         Text(
             (s.line() ?: "") + if (action != null) " Tap to update." else "",
@@ -67,14 +67,13 @@ fun UpdateBanner() {
     }
 }
 
-/** Inside the Permissions dialog: version, status, the install permission and a "Check now" button. */
+/** On the Settings tab: version, status, the install permission and a "Check now" button. */
 @Composable
 fun UpdateSection() {
     val c = LocalContext.current
     val s by Updater.state.collectAsState()
     val canInstall = c.packageManager.canRequestPackageInstalls()
-    Spacer(Modifier.height(8.dp))
-    Column(Modifier.fillMaxWidth().background(Ui.Tile, RoundedCornerShape(16.dp)).padding(14.dp)) {
+    CardBox {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("App updates", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ui.Text)
