@@ -32,12 +32,16 @@ import java.util.concurrent.Executors
  * when it opens and every few hours in the background, downloads the APK (Wi-Fi only unless you
  * tap Update), and installs it. After the first update Android lets Hollr update itself quietly;
  * if it still wants a tap, the "Install" screen opens or a notification asks for it.
+ * When it can't install by itself (mobile data, or updates not allowed yet) one notification per version says so.
  */
 object Updater {
     private const val TAG = "Updater"
     const val REPO = "skandasandy24/Hollr"
     private const val API = "https://api.github.com/repos/$REPO/releases/latest"
-    private const val JOB_ID = 4242
+    private const val OLD_JOB_ID = 4242 // checked on Wi-Fi only, up to 1.6
+    private const val JOB_ID = 4244
+    private const val DOWNLOAD_JOB_ID = 4245
+    const val EXTRA_UPDATE = "update"
     private const val CH_UPDATES = "updates"
     private const val NID_UPDATE = 4243
 
@@ -65,14 +69,27 @@ object Updater {
     fun currentVersion(c: Context): String =
         runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull() ?: "?"
 
-    /** Every ~6 hours on Wi-Fi, also after a restart. */
+    /** Every ~6 hours on any network (the check is tiny), also after a restart. */
     fun schedule(c: Context) {
         val js = c.getSystemService(JobScheduler::class.java)
+        js.cancel(OLD_JOB_ID)
         if (js.getPendingJob(JOB_ID) != null) return
         js.schedule(
             JobInfo.Builder(JOB_ID, ComponentName(c, UpdateJob::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPeriodic(6 * 60 * 60 * 1000L)
+                .setPersisted(true)
+                .build()
+        )
+    }
+
+    /** An update was found on mobile data: fetch it as soon as there is Wi-Fi. */
+    private fun downloadOnWifi(c: Context) {
+        val js = c.getSystemService(JobScheduler::class.java)
+        if (js.getPendingJob(DOWNLOAD_JOB_ID) != null) return
+        js.schedule(
+            JobInfo.Builder(DOWNLOAD_JOB_ID, ComponentName(c, UpdateJob::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
                 .setPersisted(true)
                 .build()
         )
@@ -102,10 +119,17 @@ object Updater {
                 ?: run { _state.value = State.Failed("The new release has no app file yet"); return }
 
             if (!c.packageManager.canRequestPackageInstalls()) {
-                _state.value = State.NeedsPermission(version); return
+                _state.value = State.NeedsPermission(version)
+                announce(c, version, "Tap to allow updates and install it.")
+                return
             }
             val metered = c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
-            if (metered && !userAsked) { _state.value = State.Available(version); return }
+            if (metered && !userAsked) {
+                _state.value = State.Available(version)
+                downloadOnWifi(c)
+                announce(c, version, "Tap to update now (${apk.getLong("size") / 1_000_000} MB), or it will download on Wi-Fi.")
+                return
+            }
 
             val file = download(c, apk.getString("browser_download_url"), apk.getLong("size"), version)
             // Never swap the app out in the middle of a reminder call.
@@ -236,6 +260,16 @@ object Updater {
     /** Opens Android's "Install unknown apps" switch for Hollr. */
     fun permissionIntent(c: Context) =
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName))
+
+    /** One notification per version; the home screen banner says the same while Hollr is open. */
+    private fun announce(c: Context, version: String, text: String) {
+        if (foreground || !c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return
+        val p = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (p.getString("announced", null) == version) return
+        p.edit().putString("announced", version).apply()
+        notify(c, "Hollr $version is out", text, PendingIntent.getActivity(c, 9,
+            Intent(c, MainActivity::class.java).putExtra(EXTRA_UPDATE, true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
 
     fun notifyUpdated(c: Context) =
         notify(c, "Hollr updated", "You're on version ${currentVersion(c)}.",

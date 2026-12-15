@@ -81,7 +81,7 @@ When the phone is unlocked, the call appears as a banner with Answer and Decline
 - The **Settings** tab checks everything a call needs and fixes it in one tap.
 
 ### Updates itself
-Every new version published here reaches your phone on its own. Hollr checks when you open it and every few hours on Wi-Fi, then downloads and installs the update. You can also check by hand under **Settings → App updates**. Your reminders, recordings and photos are kept through every update.
+Every new version published here reaches your phone on its own. Hollr checks when you open it and every few hours, then downloads the update on Wi-Fi and installs it. On mobile data, or if you haven't allowed updates yet, you get one notification for each new version instead. You can also check by hand under **Settings → App updates**. Your reminders, recordings and photos are kept through every update.
 
 ### Backup
 Hollr takes part in Android's backup, so your reminders, caller photos and recordings are saved to your Google account (when *Backup* is on in your phone's settings) and can come back after a reinstall or on a new phone.

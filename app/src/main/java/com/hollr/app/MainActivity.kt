@@ -64,11 +64,28 @@ class MainActivity : ComponentActivity() {
         Scheduler.rescheduleAll(this)
         NeuralVoice.prepareAll(this)
         Updater.schedule(this)
-        Updater.checkAsync(this, userAsked = false)
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState != null || fromHistory || !updateTapped(intent)) Updater.checkAsync(this, userAsked = false)
         setContent { AppTheme { App() } }
     }
 
-    override fun onResume() { super.onResume(); Updater.foreground = true }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); updateTapped(intent) }
+
+    /** Opened from the "new version" notification: allow updates first if needed, otherwise start right away. */
+    private fun updateTapped(i: Intent): Boolean {
+        if (!i.getBooleanExtra(Updater.EXTRA_UPDATE, false)) return false
+        Updater.checkAsync(this, userAsked = true)
+        if (!packageManager.canRequestPackageInstalls()) runCatching { startActivity(Updater.permissionIntent(this)) }
+        return true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Updater.foreground = true
+        // Back from Android's "Install unknown apps" page: carry on with the update.
+        if (Updater.state.value is Updater.State.NeedsPermission && packageManager.canRequestPackageInstalls())
+            Updater.checkAsync(this, userAsked = true)
+    }
     override fun onPause() { Updater.foreground = false; super.onPause() }
 }
 
@@ -177,7 +194,8 @@ fun Welcome(onStart: () -> Unit, onSetup: () -> Unit) {
 
 /* ---------------- Setup checks ---------------- */
 
-private data class Check(val title: String, val why: String, val ok: Boolean, val fix: () -> Unit)
+/** [forCalls]: without it a call may not ring. */
+private data class Check(val title: String, val why: String, val ok: Boolean, val forCalls: Boolean = true, val fix: () -> Unit)
 
 @Composable
 private fun rememberChecks(): List<Check> {
@@ -213,6 +231,9 @@ private fun rememberChecks(): List<Check> {
                 pm.isIgnoringBatteryOptimizations(c.packageName)) {
                 c.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
             },
+            Check("App updates", "Lets new versions of Hollr install.", c.packageManager.canRequestPackageInstalls(), forCalls = false) {
+                c.startActivity(Updater.permissionIntent(c))
+            },
         )
     }
 }
@@ -241,7 +262,7 @@ private fun CheckRows(checks: List<Check>) {
 @Composable
 fun SetupBanner(onOpen: () -> Unit) {
     val checks = rememberChecks()
-    val missing = checks.count { !it.ok }
+    val missing = checks.count { !it.ok && it.forCalls }
     if (missing == 0) return
     Row(
         Modifier.fillMaxWidth().bouncyClick(RoundedCornerShape(18.dp), pressed = 0.97f, onClick = onOpen).background(Color(0xFF3A211B)).padding(14.dp),
